@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Line Follower Robot Simulator</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --panel-color: #1e293b;
+            --text-color: #f8fafc;
+            --accent-blue: #38bdf8;
+            --accent-green: #22c55e;
+            --accent-red: #ef4444;
+            --accent-gold: #f59e0b;
+            --grid-border: #334155;
+            --cell-empty: #1e293b;
+            --cell-wall: #020617;
+            --cell-start: #38bdf8;
+            --cell-target: #ef4444;
+            --cell-path: rgba(34, 197, 94, 0.3);
+            --robot-color: #38bdf8;
+            --font-main: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-main);
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            display: flex;
+            gap: 20px;
+            padding: 20px;
+            max-width: 1200px;
+            width: 100%;
+            height: 90vh;
+        }
+
+        /* Sidebar / Controls */
+        .sidebar {
+            flex: 0 0 300px;
+            background-color: var(--panel-color);
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            color: var(--accent-blue);
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+            text-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .control-group label {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #94a3b8;
+        }
+
+        .mode-selector {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .btn-mode {
+            background: #334155;
+            border: 1px solid transparent;
+            color: white;
+            padding: 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+        }
+
+        .btn-mode.active {
+            background: var(--accent-blue);
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.4);
+        }
+
+        .btn-mode:hover:not(.active) {
+            background: #475569;
+        }
+
+        .btn-action {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: transform 0.1s, opacity 0.2s;
+        }
+
+        .btn-action:active {
+            transform: scale(0.98);
+        }
+
+        .btn-start {
+            background: var(--accent-green);
+            color: white;
+        }
+
+        .btn-reset {
+            background: #64748b;
+            color: white;
+        }
+
+        .btn-clear {
+            background: #475569;
+            color: white;
+        }
+
+        .slider-container {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+        }
+
+        /* Status Panel */
+        .status-panel {
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 8px;
+            padding: 15px;
+            border-left: 4px solid var(--accent-blue);
+        }
+
+        .status-item {
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+        }
+
+        .status-label {
+            color: #94a3b8;
+            margin-right: 5px;
+        }
+
+        .status-value {
+            font-weight: bold;
+            color: var(--text-color);
+        }
+
+        #status-text {
+            color: var(--accent-gold);
+        }
+
+        .instructions {
+            font-size: 0.8rem;
+            color: #64748b;
+            line-height: 1.4;
+        }
+
+        /* Main Grid Area */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background-color: var(--panel-color);
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            position: relative;
+        }
+
+        .grid-wrapper {
+            position: relative;
+            padding: 10px;
+            background: #334155;
+            border-radius: 4px;
+        }
+
+        #grid {
+            display: grid;
+            grid-template-columns: repeat(20, 25px);
+            grid-template-rows: repeat(20, 25px);
+            gap: 1px;
+            background-color: var(--grid-border);
+            border: 1px solid var(--grid-border);
+            user-select: none;
+        }
+
+        .cell {
+            width: 25px;
+            height: 25px;
+            background-color: var(--cell-empty);
+            transition: background-color 0.15s;
+        }
+
+        .cell:hover {
+            filter: brightness(1.3);
+        }
+
+        .cell.start { background-color: var(--cell-start); box-shadow: inset 0 0 10px rgba(56, 189, 248, 0.8); }
+        .cell.target { background-color: var(--cell-target); box-shadow: inset 0 0 10px rgba(239, 68, 68, 0.8); }
+        .cell.wall { background-color: var(--cell-wall); }
+        .cell.path { background-color: var(--accent-green); opacity: 0.6; }
+
+        /* Robot Element */
+        #robot {
+            position: absolute;
+            width: 21px;
+            height: 21px;
+            background-color: var(--robot-color);
+            border-radius: 50%;
+            z-index: 10;
+            pointer-events: none;
+            display: none;
+            box-shadow: 0 0 15px var(--accent-blue);
+            transition: transform 0.2s linear;
+        }
+
+        #robot::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 4px;
+            height: 8px;
+            background: white;
+            border-radius: 2px;
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 900px) {
+            .container {
+                flex-direction: column;
+                height: auto;
+                overflow-y: auto;
+            }
+            .sidebar {
+                flex: none;
+                width: 100%;
+            }
+            #grid {
+                grid-template-columns: repeat(20, 18px);
+                grid-template-rows: repeat(20, 18px);
+            }
+            .cell {
+                width: 18px;
+                height: 18px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="sidebar">
+        <h1>Robot Sim 2.0</h1>
+        
+        <div class="control-group">
+            <label>Interaction Mode</label>
+            <div class="mode-selector">
+                <button class="btn-mode active" id="mode-start" onclick="setMode('start')">Set Start</button>
+                <button class="btn-mode" id="mode-target" onclick="setMode('target')">Set Target</button>
+                <button class="btn-mode" id="mode-wall" onclick="setMode('wall')">Add Wall</button>
+                <button class="btn-mode" id="mode-clear-single" onclick="setMode('clear')">Eraser</button>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>Simulation Speed</label>
+            <div class="slider-container">
+                <input type="range" id="speed-slider" min="1" max="100" value="80">
+                <div style="display:flex; justify-content:space-between; font-size:0.7rem; color:#64748b;">
+                    <span>Slow</span>
+                    <span>Fast</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="status-panel">
+            <div class="status-item">
+                <span class="status-label">Status:</span>
+                <span class="status-value" id="status-text">Ready</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">Steps:</span>
+                <span class="status-value" id="step-count">0</span>
+            </div>
+        </div>
+
+        <div class="control-group" style="margin-top:auto">
+            <button class="btn-action btn-start" onclick="startSimulation()">Start Simulation</button>
+            <button class="btn-action btn-clear" onclick="clearPathOnly()">Clear Path</button>
+            <button class="btn-action btn-reset" onclick="resetGrid()">Reset All</button>
+        </div>
+
+        <div class="instructions">
+            <b>How to use:</b><br>
+            1. Set Start & Target points.<br>
+            2. Click/Drag to draw walls.<br>
+            3. Press Start to run robot.<br>
+            4. Adjust speed in real-time.
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="grid-wrapper">
+            <div id="grid"></div>
+            <div id="robot"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Constants & State
+    const GRID_SIZE = 20;
+    const gridElement = document.getElementById('grid');
+    const robotElement = document.getElementById('robot');
+    const statusText = document.getElementById('status-text');
+    const stepCountElement = document.getElementById('step-count');
+    const speedSlider = document.getElementById('speed-slider');
+
+    let grid = []; // 2D array of cell elements
+    let currentMode = 'start';
+    let startNode = null; // {r, c}
+    let targetNode = null; // {r, c}
+    let isRunning = false;
+    let isMouseDown = false;
+    let currentPath = [];
+    let animationTimeout = null;
+
+    // Initialization
+    function initGrid() {
+        gridElement.innerHTML = '';
+        grid = [];
+        for (let r = 0; r < GRID_SIZE; r++) {
+            let row = [];
+            for (let c = 0; c < GRID_SIZE; c++) {
+                const cell = document.createElement('div');
+                cell.classList.add('cell');
+                cell.dataset.r = r;
+                cell.dataset.c = c;
+                
+                cell.addEventListener('mousedown', () => handleCellInteraction(r, c));
+                cell.addEventListener('mouseover', () => {
+                    if (isMouseDown) handleCellInteraction(r, c);
+                });
+                
+                gridElement.appendChild(cell);
+                row.push({
+                    element: cell,
+                    type: 'empty' // 'empty', 'wall', 'start', 'target'
+                });
+            }
+            grid.push(row);
+        }
+    }
+
+    document.addEventListener('mousedown', () => isMouseDown = true);
+    document.addEventListener('mouseup', () => isMouseDown = false);
+
+    function setMode(mode) {
+        currentMode = mode;
+        document.querySelectorAll('.btn-mode').forEach(btn => btn.classList.remove('active'));
+        document.getElementById(`mode-${mode === 'clear' ? 'clear-single' : mode}`).classList.add('active');
+    }
+
+    function handleCellInteraction(r, c) {
+        if (isRunning) return;
+        const cell = grid[r][c];
+        
+        if (currentMode === 'start') {
+            if (startNode) {
+                grid[startNode.r][startNode.c].element.classList.remove('start');
+                grid[startNode.r][startNode.c].type = 'empty';
+            }
+            cell.element.classList.add('start');
+            cell.element.classList.remove('wall', 'target', 'path');
+            cell.type = 'start';
+            startNode = {r, c};
+            updateRobotPosition(r, c, false);
+        } 
+        else if (currentMode === 'target') {
+            if (targetNode) {
+                grid[targetNode.r][targetNode.c].element.classList.remove('target');
+                grid[targetNode.r][targetNode.c].type = 'empty';
+            }
+            cell.element.classList.add('target');
+            cell.element.classList.remove('wall', 'start', 'path');
+            cell.type = 'target';
+            targetNode = {r, c};
+        }
+        else if (currentMode === 'wall') {
+            if (cell.type === 'start' || cell.type === 'target') return;
+            cell.element.classList.add('wall');
+            cell.element.classList.remove('path');
+            cell.type = 'wall';
+        }
+        else if (currentMode === 'clear') {
+            cell.element.classList.remove('wall', 'start', 'target', 'path');
+            if (cell.type === 'start') {
+                startNode = null;
+                robotElement.style.display = 'none';
+            }
+            if (cell.type === 'target') targetNode = null;
+            cell.type = 'empty';
+        }
+    }
+
+    function updateRobotPosition(r, c, animate = true) {
+        const cell = grid[r][c].element;
+        const rect = cell.getBoundingClientRect();
+        const gridRect = gridElement.getBoundingClientRect();
+        
+        const x = rect.left - gridRect.left + 2;
+        const y = rect.top - gridRect.top + 2;
+        
+        robotElement.style.display = 'block';
+        if (!animate) {
+            robotElement.style.transition = 'none';
+        } else {
+            const speed = (101 - speedSlider.value) / 500;
+            robotElement.style.transition = `transform ${speed}s linear`;
+        }
+        
+        robotElement.style.transform = `translate(${x}px, ${y}px)`;
+    }
+
+    // A* Pathfinding Logic
+    function getNeighbors(node) {
+        const neighbors = [];
+        const {r, c} = node;
+        const dirs = [[0, 1], [1, 0], [0, -1], [-1, 0]]; // Up, Down, Left, Right
+        
+        for (let [dr, dc] of dirs) {
+            const nr = r + dr;
+            const nc = c + dc;
+            if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE) {
+                if (grid[nr][nc].type !== 'wall') {
+                    neighbors.push({r: nr, c: nc});
+                }
+            }
+        }
+        return neighbors;
+    }
+
+    function heuristic(a, b) {
+        return Math.abs(a.r - b.r) + Math.abs(a.c - b.c); // Manhattan distance
+    }
+
+    function findPath() {
+        if (!startNode || !targetNode) {
+            alert("Please set both Start and Target points.");
+            return null;
+        }
+
+        const openSet = [startNode];
+        const cameFrom = new Map();
+        const gScore = new Map();
+        const fScore = new Map();
+
+        const nodeKey = (n) => `${n.r},${n.c}`;
+
+        gScore.set(nodeKey(startNode), 0);
+        fScore.set(nodeKey(startNode), heuristic(startNode, targetNode));
+
+        while (openSet.length > 0) {
+            // Get node with lowest fScore
+            openSet.sort((a, b) => fScore.get(nodeKey(a)) - fScore.get(nodeKey(b)));
+            const current = openSet.shift();
+
+            if (current.r === targetNode.r && current.c === targetNode.c) {
+                // Reconstruct path
+                const path = [];
+                let temp = current;
+                while (cameFrom.has(nodeKey(temp))) {
+                    path.push(temp);
+                    temp = cameFrom.get(nodeKey(temp));
+                }
+                return path.reverse();
+            }
+
+            for (let neighbor of getNeighbors(current)) {
+                const key = nodeKey(neighbor);
+                const tentativeGScore = gScore.get(nodeKey(current)) + 1;
+
+                if (!gScore.has(key) || tentativeGScore < gScore.get(key)) {
+                    cameFrom.set(key, current);
+                    gScore.set(key, tentativeGScore);
+                    fScore.set(key, tentativeGScore + heuristic(neighbor, targetNode));
+                    if (!openSet.some(n => n.r === neighbor.r && n.c === neighbor.c)) {
+                        openSet.push(neighbor);
+                    }
+                }
+            }
+        }
+        return null; // No path found
+    }
+
+    // Animation & Execution
+    function startSimulation() {
+        if (isRunning) return;
+        clearPathOnly();
+
+        const path = findPath();
+        if (!path) {
+            statusText.innerText = "No Path Found!";
+            statusText.style.color = 'var(--accent-red)';
+            return;
+        }
+
+        currentPath = path;
+        isRunning = true;
+        statusText.innerText = "Path Found. Moving...";
+        statusText.style.color = 'var(--accent-green)';
+        
+        // Visual highlight of path
+        path.forEach((node, index) => {
+            if (index < path.length - 1) { // Don't color the target cell
+                grid[node.r][node.c].element.classList.add('path');
+            }
+        });
+
+        animateRobot(0);
+    }
+
+    function animateRobot(index) {
+        if (index >= currentPath.length) {
+            statusText.innerText = "Target Reached!";
+            statusText.style.color = 'var(--accent-gold)';
+            isRunning = false;
+            return;
+        }
+
+        const node = currentPath[index];
+        updateRobotPosition(node.r, node.c, true);
+        stepCountElement.innerText = index + 1;
+
+        const speed = (101 - speedSlider.value) * 5; // Convert slider value to delay ms
+        animationTimeout = setTimeout(() => animateRobot(index + 1), speed);
+    }
+
+    function clearPathOnly() {
+        if (isRunning) {
+            clearTimeout(animationTimeout);
+            isRunning = false;
+        }
+        grid.forEach(row => row.forEach(cell => {
+            cell.element.classList.remove('path');
+        }));
+        stepCountElement.innerText = '0';
+        statusText.innerText = "Ready";
+        statusText.style.color = 'var(--accent-gold)';
+        if (startNode) updateRobotPosition(startNode.r, startNode.c, false);
+    }
+
+    function resetGrid() {
+        clearPathOnly();
+        grid.forEach(row => row.forEach(cell => {
+            cell.element.className = 'cell';
+            cell.type = 'empty';
+        }));
+        startNode = null;
+        targetNode = null;
+        robotElement.style.display = 'none';
+    }
+
+    // Start everything
+    initGrid();
+</script>
+
+</body>
+</html>
